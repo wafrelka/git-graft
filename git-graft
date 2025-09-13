@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+
+set -ueo pipefail
+
+info() {
+    printf "%s\n" "$@"
+}
+
+error() {
+    printf "%s\n" "$@" >&2
+}
+
+fatal() {
+    error "$@"
+    exit 1
+}
+
+usage() {
+    cat >&2 <<EOS
+usage: ${0##*/} [OPTIONS]... <branch>
+OPTIONS
+    -h, --help:             show this message
+EOS
+}
+
+ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -z "$ROOT_DIR" ]; then
+    fatal "not a git repository"
+fi
+
+branch=""
+
+while [ $# -ne 0 ]; do
+    case "$1" in
+        "-h" | "--help")
+            usage && exit
+            ;;
+        "-"*)
+            error "unknown option: $1" && usage && exit 1
+            ;;
+        *)
+            if [ -n "$branch" ]; then
+                error "too many arguments" && usage && exit 1
+            fi
+            branch="$1"
+            ;;
+    esac
+    shift
+done
+
+if [ -z "$branch" ]; then
+    usage && exit 1
+fi
+
+name="$(basename "$ROOT_DIR")"
+dest="$(dirname "$ROOT_DIR")/$name.worktree/@$branch"
+
+if [ -d "$dest" ]; then
+    fatal "destination already exists: $dest"
+fi
+
+git worktree add -b "$branch" "$dest"
+info "new worktree created: $dest"
